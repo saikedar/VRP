@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Route Optimizer — Supply Chain Learning Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f0f2f5;
+  --white: #ffffff;
+  --navy: #0d1b2a;
+  --blue: #1565c0;
+  --blue-light: #e3f2fd;
+  --blue-mid: #1976d2;
+  --teal: #00897b;
+  --amber: #f57c00;
+  --red: #c62828;
+  --green: #2e7d32;
+  --slate: #455a64;
+  --border: #cfd8dc;
+  --text: #1a2332;
+  --text-mid: #546e7a;
+  --text-light: #90a4ae;
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --display: 'Bebas Neue', sans-serif;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  font-family: var(--sans);
+  color: var(--text);
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+/* ── HEADER ── */
+header {
+  background: var(--navy);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 28px;
+  height: 52px;
+  position: relative; z-index: 100;
+}
+.brand {
+  display: flex; align-items: center; gap: 12px;
+}
+.brand-icon {
+  width: 32px; height: 32px;
+  background: var(--blue);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+.brand-name {
+  font-family: var(--display);
+  letter-spacing: 3px;
+  font-size: 18px;
+  color: #fff;
+}
+.brand-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #78909c;
+  letter-spacing: 1px;
+}
+.header-right {
+  display: flex; align-items: center; gap: 16px;
+}
+.mode-pill {
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+.mode-pill.tsp { background: rgba(21,101,192,0.25); color: #64b5f6; }
+.mode-pill.vrp { background: rgba(0,137,123,0.25); color: #4db6ac; }
+.mode-pill.active-tsp { background: var(--blue); color: #fff; }
+.mode-pill.active-vrp { background: var(--teal); color: #fff; }
+
+/* ── STEP BAR ── */
+.step-bar {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: stretch;
+  height: 64px;
+  position: relative; z-index: 90;
+  box-shadow: var(--shadow);
+}
+.step-item {
+  flex: 1;
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 20px;
+  cursor: pointer;
+  transition: background 0.2s;
+  border-right: 1px solid var(--border);
+  position: relative;
+}
+.step-item:last-child { border-right: none; }
+.step-item:hover { background: #f8f9fa; }
+.step-item.active { background: var(--blue-light); }
+.step-item.completed { cursor: pointer; }
+.step-item.locked { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+.step-num {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+  border: 2px solid var(--border);
+  color: var(--text-light);
+  transition: all 0.3s;
+}
+.step-item.active .step-num {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgba(21,101,192,0.15);
+}
+.step-item.completed .step-num {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.step-info {}
+.step-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1;
+}
+.step-sub {
+  font-size: 11px;
+  color: var(--text-light);
+  margin-top: 3px;
+  font-family: var(--mono);
+}
+.step-item.active .step-title { color: var(--blue); }
+.step-item.active .step-sub { color: var(--blue-mid); }
+
+/* ── MAIN LAYOUT ── */
+.main {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  height: calc(100vh - 116px);
+  overflow: hidden;
+}
+
+/* ── LEFT PANEL ── */
+.left-panel {
+  background: var(--white);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--navy);
+  color: #fff;
+}
+.panel-title {
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 2px;
+  line-height: 1;
+}
+.panel-desc {
+  font-size: 12px;
+  color: #90a4ae;
+  margin-top: 6px;
+  font-family: var(--mono);
+  line-height: 1.5;
+}
+
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+/* Concept box */
+.concept-box {
+  background: var(--blue-light);
+  border-left: 4px solid var(--blue);
+  border-radius: 0 8px 8px 0;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.concept-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+.concept-text {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.6;
+}
+
+/* DC Table */
+.dc-table-wrap { overflow-x: auto; margin-bottom: 16px; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+th {
+  background: var(--navy);
+  color: #90a4ae;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 11px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+tr:hover td { background: #f8f9fa; }
+tr.depot-row td { background: #e8f5e9; }
+tr.selected-row td { background: var(--blue-light); }
+.coord-val { color: var(--blue); }
+.demand-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.type-depot { background: #c8e6c9; color: var(--green); }
+.type-dc { background: #e3f2fd; color: var(--blue); }
+
+/* Distance Matrix */
+.matrix-wrap { overflow: auto; max-height: 280px; }
+.matrix-table td, .matrix-table th {
+  font-size: 10px;
+  padding: 5px 7px;
+  text-align: center;
+  min-width: 46px;
+}
+.heat-0 { background: #e8f5e9; color: #2e7d32; }
+.heat-1 { background: #fff9c4; color: #f57f17; }
+.heat-2 { background: #ffecb3; color: #e65100; }
+.heat-3 { background: #ffcdd2; color: #c62828; }
+.heat-self { background: var(--navy); color: #fff; }
+
+/* Algorithm Steps */
+.algo-step {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+.algo-step.current {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(21,101,192,0.1);
+}
+.algo-step.done { border-color: var(--green); opacity: 0.7; }
+.algo-step-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  background: #f8f9fa;
+  cursor: pointer;
+}
+.algo-step.current .algo-step-header { background: var(--blue-light); }
+.algo-step.done .algo-step-header { background: #f1f8f1; }
+.algo-step-num {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--text-light);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.algo-step.current .algo-step-num { background: var(--blue); }
+.algo-step.done .algo-step-num { background: var(--green); }
+.algo-step-title { font-size: 13px; font-weight: 600; }
+.algo-step-body { padding: 12px 14px; display: none; }
+.algo-step.current .algo-step-body, .algo-step.open .algo-step-body { display: block; }
+.algo-step-body p { font-size: 12px; color: var(--text-mid); line-height: 1.6; margin-bottom: 8px; }
+.formula-box {
+  background: var(--navy);
+  color: #80cbc4;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin: 8px 0;
+  line-height: 1.8;
+}
+
+/* Iteration log */
+.iter-log {
+  max-height: 200px;
+  overflow-y: auto;
+  background: #f8f9fa;
+  border-radius: 6px;
+  padding: 8px;
+}
+.iter-entry {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  margin-bottom: 3px;
+  display: flex; align-items: center; gap: 8px;
+  animation: slideIn 0.3s ease;
+}
+@keyframes slideIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:none} }
+.iter-entry.active-iter { background: var(--blue-light); color: var(--blue); }
+.iter-entry.done-iter { color: var(--text-mid); }
+.iter-entry.best-iter { background: #e8f5e9; color: var(--green); }
+.iter-step-badge {
+  font-size: 9px; background: var(--navy); color: #fff;
+  padding: 1px 6px; border-radius: 3px; flex-shrink: 0;
+}
+
+/* Controls */
+.ctrl-group { margin-bottom: 18px; }
+.ctrl-label-row {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px;
+}
+.ctrl-label { font-size: 12px; font-weight: 600; color: var(--text); }
+.ctrl-value {
+  font-family: var(--mono); font-size: 12px;
+  background: var(--blue-light); color: var(--blue);
+  padding: 2px 8px; border-radius: 4px;
+}
+input[type=range] {
+  width: 100%; -webkit-appearance: none;
+  height: 4px; background: var(--border);
+  border-radius: 2px; outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--blue); cursor: pointer;
+  box-shadow: 0 2px 6px rgba(21,101,192,0.4);
+}
+
+/* Buttons */
+.btn {
+  padding: 10px 18px;
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.btn-primary { background: var(--blue); color: #fff; }
+.btn-primary:hover { background: #0d47a1; box-shadow: 0 4px 12px rgba(21,101,192,0.35); }
+.btn-secondary { background: #f1f3f5; color: var(--text); border: 1px solid var(--border); }
+.btn-secondary:hover { background: var(--border); }
+.btn-success { background: var(--teal); color: #fff; }
+.btn-success:hover { background: #00695c; }
+.btn-amber { background: var(--amber); color: #fff; }
+.btn-danger { background: var(--red); color: #fff; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.btn-full { width: 100%; justify-content: center; }
+
+/* Results */
+.result-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.result-metric {
+  font-family: var(--display);
+  font-size: 36px;
+  letter-spacing: 2px;
+  line-height: 1;
+}
+.result-label { font-size: 12px; color: var(--text-mid); margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+.result-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.route-chip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  background: #f8f9fa;
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+/* DC Selector */
+.dc-selector { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.dc-chip {
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 2px solid var(--border);
+  background: var(--white);
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 6px;
+}
+.dc-chip.selected {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.dc-chip.depot-chip {
+  border-color: var(--green);
+  background: #e8f5e9;
+  color: var(--green);
+  cursor: default;
+}
+.dc-chip .dc-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+/* Presets */
+.preset-btn {
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--white);
+  transition: all 0.2s;
+  margin-right: 8px; margin-bottom: 8px;
+}
+.preset-btn:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+.preset-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+/* ── RIGHT PANEL (CANVAS) ── */
+.right-panel {
+  display: flex; flex-direction: column;
+  background: #e8ecf0;
+  position: relative;
+  overflow: hidden;
+}
+
+.canvas-topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 20px;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  z-index: 10;
+}
+.canvas-metric {
+  display: flex; align-items: center; gap: 8px;
+}
+.cm-val {
+  font-family: var(--display);
+  font-size: 20px;
+  letter-spacing: 1px;
+  color: var(--navy);
+}
+.cm-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-light);
+  text-transform: uppercase;
+}
+.canvas-wrap { flex: 1; position: relative; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Tooltip */
+.map-tooltip {
+  position: absolute;
+  background: var(--navy);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  pointer-events: none;
+  display: none;
+  z-index: 50;
+  box-shadow: var(--shadow-lg);
+  max-width: 200px;
+  line-height: 1.7;
+}
+.map-tooltip::before {
+  content: '';
+  position: absolute;
+  bottom: -6px; left: 16px;
+  border: 6px solid transparent;
+  border-top-color: var(--navy);
+  border-bottom: none;
+}
+
+/* Legend */
+.canvas-legend {
+  position: absolute;
+  bottom: 16px; right: 16px;
+  background: rgba(255,255,255,0.95);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 11px;
+  box-shadow: var(--shadow);
+  z-index: 20;
+}
+.legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.legend-item:last-child { margin-bottom: 0; }
+.l-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.l-line { width: 20px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+.l-label { color: var(--text-mid); font-family: var(--mono); }
+
+/* Step intro screen */
+.step-intro {
+  text-align: center;
+  padding: 40px 24px;
+}
+.step-intro-icon { font-size: 48px; margin-bottom: 16px; }
+.step-intro-title { font-family: var(--display); font-size: 28px; letter-spacing: 2px; margin-bottom: 8px; color: var(--navy); }
+.step-intro-text { font-size: 14px; color: var(--text-mid); line-height: 1.7; max-width: 300px; margin: 0 auto 20px; }
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* Divider */
+.divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+/* Vehicle config */
+.veh-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+  padding: 8px 12px; border-radius: 6px; background: #f8f9fa;
+  border: 1px solid var(--border);
+}
+.veh-color { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+.veh-label { font-size: 12px; font-weight: 600; flex: 1; }
+.veh-cap { font-family: var(--mono); font-size: 11px; color: var(--text-mid); }
+
+/* Playback controls */
+.playback {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px;
+  background: var(--navy);
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+.play-btn {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+.play-btn.main { background: var(--blue); color: #fff; width: 42px; height: 42px; }
+.play-btn.secondary { background: rgba(255,255,255,0.1); color: #fff; }
+.play-btn:hover { transform: scale(1.1); }
+.play-info {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #90a4ae;
+}
+.play-step { color: #fff; font-size: 13px; font-weight: 500; }
+.progress-track {
+  height: 4px; background: rgba(255,255,255,0.15);
+  border-radius: 2px; margin-top: 4px;
+}
+.progress-thumb {
+  height: 100%; background: var(--blue);
+  border-radius: 2px; transition: width 0.3s;
+}
+
+/* Insight boxes */
+.insight {
+  display: flex; gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.insight-info { background: #e3f2fd; color: #1565c0; border-left: 3px solid var(--blue); }
+.insight-warn { background: #fff8e1; color: #e65100; border-left: 3px solid var(--amber); }
+.insight-success { background: #e8f5e9; color: #2e7d32; border-left: 3px solid var(--green); }
+.insight-icon { font-size: 16px; flex-shrink: 0; }
+
+/* Anim */
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:none} }
+.fade-up { animation: fadeUp 0.4s ease forwards; }
+
+.node-label-panel {
+  position: absolute; top: 12px; left: 12px;
+  font-family: var(--mono); font-size: 10px;
+  color: var(--text-mid);
+  background: rgba(255,255,255,0.85);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  z-index: 20;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="brand-icon">🚚</div>
+    <div>
+      <div class="brand-name">ROUTELAB</div>
+      <div class="brand-sub">SUPPLY CHAIN OPTIMIZER</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="mode-pill tsp active-tsp" id="modeTSP" onclick="switchMode('TSP')">TSP</button>
+    <button class="mode-pill vrp" id="modeVRP" onclick="switchMode('VRP')">VRP</button>
+    <span style="font-family:var(--mono);font-size:11px;color:#546e7a">MAB LEARNING LAB</span>
+  </div>
+</header>
+
+<!-- STEP BAR -->
+<div class="step-bar">
+  <div class="step-item active" id="step-tab-1" onclick="goStep(1)">
+    <div class="step-num">1</div>
+    <div class="step-info">
+      <div class="step-title">Scenario Setup</div>
+      <div class="step-sub">Pick distribution centers</div>
+    </div>
+  </div>
+  <div class="step-item locked" id="step-tab-2" onclick="goStep(2)">
+    <div class="step-num">2</div>
+    <div class="step-info">
+      <div class="step-title">Coordinate Data</div>
+      <div class="step-sub">View DC table & distances</div>
+    </div>
+  </div>
+  <div class="step-item locked" id="step-tab-3" onclick="goStep(3)">
+    <div class="step-num">3</div>
+    <div class="step-info">
+      <div class="step-title">Distance Matrix</div>
+      <div class="step-sub">Pairwise distance heatmap</div>
+    </div>
+  </div>
+  <div class="step-item locked" id="step-tab-4" onclick="goStep(4)">
+    <div class="step-num">4</div>
+    <div class="step-info">
+      <div class="step-title">Step-by-Step Solve</div>
+      <div class="step-sub">Algorithm walkthrough</div>
+    </div>
+  </div>
+  <div class="step-item locked" id="step-tab-5" onclick="goStep(5)">
+    <div class="step-num">5</div>
+    <div class="step-info">
+      <div class="step-title">Results & Analysis</div>
+      <div class="step-sub">Routes & savings</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+    <div class="panel-header" id="panelHeader">
+      <div class="panel-title">SCENARIO SETUP</div>
+      <div class="panel-desc">Select distribution centers for your supply chain network</div>
+    </div>
+    <div class="panel-body" id="panelBody">
+      <!-- Step content injected here -->
+    </div>
+  </div>
+
+  <!-- RIGHT CANVAS -->
+  <div class="right-panel">
+    <div class="canvas-topbar">
+      <div style="display:flex;gap:24px">
+        <div class="canvas-metric">
+          <div>
+            <div class="cm-val" id="metNodes">0</div>
+            <div class="cm-label">DCs Selected</div>
+          </div>
+        </div>
+        <div class="canvas-metric">
+          <div>
+            <div class="cm-val" id="metDist">—</div>
+            <div class="cm-label">Total Distance (km)</div>
+          </div>
+        </div>
+        <div class="canvas-metric">
+          <div>
+            <div class="cm-val" id="metVeh">—</div>
+            <div class="cm-label">Vehicles / Routes</div>
+          </div>
+        </div>
+      </div>
+      <div id="canvasHint" style="font-family:var(--mono);font-size:11px;color:var(--text-light)">
+        Hover over nodes to inspect
+      </div>
+    </div>
+    <div class="canvas-wrap">
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-tooltip" id="mapTooltip"></div>
+      <div class="node-label-panel" id="nodeLabelPanel" style="display:none"></div>
+      <div class="canvas-legend" id="canvasLegend">
+        <div class="legend-item"><div class="l-dot" style="background:#2e7d32"></div><span class="l-label">Depot (Warehouse)</span></div>
+        <div class="legend-item"><div class="l-dot" style="background:#1565c0"></div><span class="l-label">Distribution Center</span></div>
+        <div id="routeLegend"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────────────────
+const ALL_CITIES = [
+  { id:0,  name:'Chennai',     code:'MAA', lat:13.08, lon:80.27, type:'depot', demand:0,  state:'Tamil Nadu' },
+  { id:1,  name:'Bangalore',   code:'BLR', lat:12.97, lon:77.59, type:'dc',    demand:12, state:'Karnataka' },
+  { id:2,  name:'Hyderabad',   code:'HYD', lat:17.38, lon:78.47, type:'dc',    demand:9,  state:'Telangana' },
+  { id:3,  name:'Mumbai',      code:'BOM', lat:19.07, lon:72.87, type:'dc',    demand:18, state:'Maharashtra' },
+  { id:4,  name:'Pune',        code:'PNQ', lat:18.52, lon:73.85, type:'dc',    demand:7,  state:'Maharashtra' },
+  { id:5,  name:'Delhi',       code:'DEL', lat:28.67, lon:77.21, type:'dc',    demand:22, state:'Delhi' },
+  { id:6,  name:'Kolkata',     code:'CCU', lat:22.57, lon:88.36, type:'dc',    demand:14, state:'West Bengal' },
+  { id:7,  name:'Ahmedabad',   code:'AMD', lat:23.03, lon:72.58, type:'dc',    demand:10, state:'Gujarat' },
+  { id:8,  name:'Kochi',       code:'COK', lat:9.93,  lon:76.26, type:'dc',    demand:6,  state:'Kerala' },
+  { id:9,  name:'Coimbatore',  code:'CBE', lat:11.00, lon:76.97, type:'dc',    demand:5,  state:'Tamil Nadu' },
+  { id:10, name:'Nagpur',      code:'NAG', lat:21.14, lon:79.08, type:'dc',    demand:8,  state:'Maharashtra' },
+  { id:11, name:'Jaipur',      code:'JAI', lat:26.91, lon:75.78, type:'dc',    demand:11, state:'Rajasthan' },
+  { id:12, name:'Bhubaneswar', code:'BBI', lat:20.30, lon:85.82, type:'dc',    demand:6,  state:'Odisha' },
+  { id:13, name:'Lucknow',     code:'LKO', lat:26.85, lon:80.92, type:'dc',    demand:9,  state:'Uttar Pradesh' },
+  { id:14, name:'Visakhapatnam',code:'VTZ', lat:17.68, lon:83.22, type:'dc',   demand:7,  state:'Andhra Pradesh' },
+];
+
+const PRESETS = {
+  'south-india': { name:'South India Loop', cities:[0,1,2,8,9,14], desc:'6 DCs across South India' },
+  'west-india':  { name:'West India Circuit', cities:[0,1,3,4,7,11], desc:'6 DCs covering West corridor' },
+  'pan-india':   { name:'Pan-India Hub', cities:[0,1,2,3,5,6,7,10,11,13], desc:'10 DCs national network' },
+};
+
+const VEH_COLORS = ['#1565c0','#c62828','#2e7d32','#f57c00','#6a1b9a','#00838f'];
+
+// ─────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────
+let currentStep = 1;
+let currentMode = 'TSP';
+let selectedCities = [0,1,2,8,9]; // depot always index 0
+let nodes = []; // mapped from selectedCities
+let solution = null;
+let algoSteps = [];
+let currentAlgoStep = 0;
+let animating = false;
+let animTimer = null;
+let nVehicles = 3;
+let vehicleCapacity = 25;
+let completedSteps = new Set([]);
+
+// ─────────────────────────────────────────────────────────
+// CANVAS
+// ─────────────────────────────────────────────────────────
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  drawMap();
+}
+window.addEventListener('resize', resizeCanvas);
+setTimeout(resizeCanvas, 50);
+
+function cityToXY(city) {
+  const W = canvas.width, H = canvas.height;
+  const PAD = 60;
+  // India bounding: lat 8–37, lon 68–98
+  const x = PAD + (city.lon - 68) / (98 - 68) * (W - PAD*2);
+  const y = PAD + (37 - city.lat) / (37 - 8) * (H - PAD*2);
+  return {x, y};
+}
+
+function getNodes() {
+  return selectedCities.map(id => {
+    const c = ALL_CITIES[id];
+    const pos = cityToXY(c);
+    return {...c, ...pos};
+  });
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const r = canvas.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const nodes = getNodes();
+  const tip = document.getElementById('mapTooltip');
+  let found = null;
+  for (const n of nodes) {
+    if (Math.hypot(n.x-mx, n.y-my) < 20) { found = n; break; }
+  }
+  if (found) {
+    tip.style.display = 'block';
+    tip.style.left = (found.x + 14) + 'px';
+    tip.style.top = (found.y - 80) + 'px';
+    const isDepot = found.type === 'depot';
+    tip.innerHTML = `<b style="color:#64b5f6">${isDepot ? '🏭 DEPOT' : '📦 DC'} — ${found.name}</b><br>
+      Code: ${found.code} | ${found.state}<br>
+      Lat: ${found.lat.toFixed(2)}°N | Lon: ${found.lon.toFixed(2)}°E<br>
+      ${isDepot ? 'Central Warehouse' : `Demand: ${found.demand} units`}`;
+  } else {
+    tip.style.display = 'none';
+  }
+});
+canvas.addEventListener('mouseleave', () => {
+  document.getElementById('mapTooltip').style.display = 'none';
+});
+
+function drawMap() {
+  if (!canvas.width) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const nds = getNodes();
+
+  // Draw India outline (simplified polygon)
+  drawIndiaOutline();
+
+  // Draw solution routes
+  if (solution) {
+    if (solution.type === 'TSP') {
+      drawRoute(solution.route.map(i => nds[i]), '#1565c0', true);
+    } else {
+      solution.routes.forEach((r, vi) => {
+        drawRoute(r.nodes.map(i => nds[i]), VEH_COLORS[vi % VEH_COLORS.length], true);
+      });
+    }
+  } else if (currentStep === 4 && algoSteps.length > 0 && currentAlgoStep > 0) {
+    // Partial solution during animation
+    const partial = algoSteps.slice(0, currentAlgoStep);
+    if (currentMode === 'TSP') {
+      const visitedRoute = partial.map(s => s.nodeIdx).filter(x => x !== undefined);
+      if (visitedRoute.length > 1) drawRoute(visitedRoute.map(i => nds[i]), '#1565c0', false);
+    } else {
+      const routeMap = {};
+      partial.forEach(s => {
+        if (s.vehicle !== undefined && s.nodeIdx !== undefined) {
+          if (!routeMap[s.vehicle]) routeMap[s.vehicle] = [0];
+          routeMap[s.vehicle].push(s.nodeIdx);
+        }
+      });
+      Object.entries(routeMap).forEach(([vi, route]) => {
+        drawRoute(route.map(i => nds[i]), VEH_COLORS[parseInt(vi) % VEH_COLORS.length], false);
+      });
+    }
+  }
+
+  // Draw nodes
+  nds.forEach((n, i) => {
+    const isDepot = n.type === 'depot';
+    const isHighlighted = currentStep === 4 && algoSteps[currentAlgoStep-1] && algoSteps[currentAlgoStep-1].nodeIdx === i;
+    drawNode(n, isDepot, isHighlighted);
+  });
+
+  // Update metrics
+  document.getElementById('metNodes').textContent = nds.length;
+  if (solution) {
+    let dist = 0;
+    if (solution.type === 'TSP') dist = routeLen(solution.route.map(i => nds[i]));
+    else dist = solution.routes.reduce((s,r) => s + routeLen(r.nodes.map(i => nds[i])), 0);
+    document.getElementById('metDist').textContent = Math.round(dist) + ' km';
+    document.getElementById('metVeh').textContent = solution.type === 'TSP' ? 1 : solution.routes.length;
+  }
+}
+
+function drawRoute(pts, color, closed) {
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.globalAlpha = 0.75;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i=1; i<pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  if (closed && pts.length > 2) ctx.lineTo(pts[0].x, pts[0].y);
+  ctx.stroke();
+
+  // Arrows
+  ctx.globalAlpha = 0.8;
+  ctx.shadowBlur = 0;
+  for (let i=0; i<pts.length-1; i++) drawArrow(pts[i], pts[i+1], color);
+  ctx.restore();
+}
+
+function drawArrow(a, b, color) {
+  const mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+  const angle = Math.atan2(b.y-a.y, b.x-a.x);
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(7, 0); ctx.lineTo(-5, -4); ctx.lineTo(-5, 4);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawNode(n, isDepot, isHighlighted) {
+  const r = isDepot ? 14 : 10;
+  const color = isDepot ? '#2e7d32' : '#1565c0';
+  const pulse = isHighlighted;
+
+  if (pulse) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r+8, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(245,124,0,0.2)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.shadowColor = pulse ? '#f57c00' : color;
+  ctx.shadowBlur = pulse ? 20 : 10;
+  ctx.fillStyle = pulse ? '#f57c00' : color;
+  ctx.beginPath();
+  ctx.arc(n.x, n.y, r, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fff';
+  ctx.font = `bold ${isDepot?10:9}px "DM Mono"`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(n.code, n.x, n.y);
+
+  // Name label
+  ctx.fillStyle = '#1a2332';
+  ctx.font = `600 10px "DM Sans"`;
+  ctx.fillText(n.name, n.x, n.y + r + 11);
+  ctx.restore();
+}
+
+function drawIndiaOutline() {
+  // Very simplified India border hint
+  ctx.save();
+  ctx.strokeStyle = 'rgba(176,190,197,0.3)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  // Grid lines
+  for (let lat=10; lat<=35; lat+=5) {
+    const y1 = cityToXY({lat,lon:68}).y;
+    ctx.beginPath(); ctx.moveTo(0, y1); ctx.lineTo(canvas.width, y1); ctx.stroke();
+  }
+  for (let lon=70; lon<=95; lon+=5) {
+    const x1 = cityToXY({lat:8,lon}).x;
+    ctx.beginPath(); ctx.moveTo(x1, 0); ctx.lineTo(x1, canvas.height); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Lat/lon labels
+  ctx.fillStyle = 'rgba(144,164,174,0.6)';
+  ctx.font = '9px "DM Mono"';
+  ctx.textAlign = 'left';
+  for (let lat=10; lat<=35; lat+=5) {
+    const y1 = cityToXY({lat,lon:68}).y;
+    ctx.fillText(`${lat}°N`, 4, y1-3);
+  }
+  ctx.textAlign = 'center';
+  for (let lon=70; lon<=95; lon+=5) {
+    const x1 = cityToXY({lat:8,lon}).x;
+    ctx.fillText(`${lon}°E`, x1, canvas.height-4);
+  }
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────
+// DISTANCE
+// ─────────────────────────────────────────────────────────
+function haversine(a, b) {
+  const R = 6371;
+  const dLat = (b.lat - a.lat)*Math.PI/180;
+  const dLon = (b.lon - a.lon)*Math.PI/180;
+  const aa = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(aa), Math.sqrt(1-aa));
+}
+
+function routeLen(pts) {
+  let d = 0;
+  for (let i=0; i<pts.length-1; i++) d += haversine(pts[i], pts[i+1]);
+  return d;
+}
+
+function getDistMatrix() {
+  const nds = getNodes();
+  return nds.map(a => nds.map(b => Math.round(haversine(a, b))));
+}
+
+// ─────────────────────────────────────────────────────────
+// TSP SOLVER (nearest neighbor + 2-opt)
+// ─────────────────────────────────────────────────────────
+function solveTSP_NN(nds) {
+  const n = nds.length;
+  const steps = [];
+  const visited = new Set([0]);
+  const route = [0];
+  steps.push({ nodeIdx: 0, msg: `Start at depot: ${nds[0].name}`, current: 0, candidates: [], chosen: null });
+
+  while (visited.size < n) {
+    const last = route[route.length-1];
+    let best = null, bestD = Infinity;
+    const candidates = [];
+    for (let i=0; i<n; i++) {
+      if (!visited.has(i)) {
+        const d = haversine(nds[last], nds[i]);
+        candidates.push({idx: i, dist: Math.round(d)});
+        if (d < bestD) { bestD = d; best = i; }
+      }
+    }
+    candidates.sort((a,b) => a.dist-b.dist);
+    visited.add(best);
+    route.push(best);
+    steps.push({
+      nodeIdx: best,
+      msg: `From ${nds[last].name} → nearest unvisited: ${nds[best].name} (${Math.round(bestD)} km)`,
+      current: last, chosen: best, candidates,
+      routeSoFar: [...route]
+    });
+  }
+  route.push(0);
+  steps.push({ nodeIdx: 0, msg: `Return to depot: ${nds[0].name}. Initial tour complete!`, routeSoFar: [...route], isReturn: true });
+
+  // 2-opt improvement steps
+  let r = [...route];
+  let improved = true, iter = 0;
+  while (improved && iter < 50) {
+    improved = false;
+    for (let i=1; i<r.length-2; i++) {
+      for (let j=i+1; j<r.length-1; j++) {
+        const d1 = haversine(nds[r[i-1]], nds[r[i]]) + haversine(nds[r[j]], nds[r[j+1]]);
+        const d2 = haversine(nds[r[i-1]], nds[r[j]]) + haversine(nds[r[i]], nds[r[j+1]]);
+        if (d2 < d1 - 0.5) {
+          const newR = [...r.slice(0,i), ...r.slice(i,j+1).reverse(), ...r.slice(j+1)];
+          steps.push({
+            nodeIdx: null, route: newR, isTwoOpt: true,
+            msg: `2-opt swap: reverse segment [${r.slice(i,j+1).map(x=>nds[x].code).join('-')}] → saves ${Math.round(d1-d2)} km`,
+            saving: Math.round(d1-d2)
+          });
+          r = newR; improved = true; iter++;
+        }
+      }
+    }
+  }
+  return { route: r, steps };
+}
+
+// ─────────────────────────────────────────────────────────
+// VRP SOLVER (savings algorithm)
+// ─────────────────────────────────────────────────────────
+function solveVRP_CW(nds, nV, cap) {
+  const deliveries = nds.filter(n => n.type !== 'depot');
+  const depotIdx = 0;
+  const steps = [];
+
+  // Initial routes
+  let routes = deliveries.map(n => {
+    const idx = nds.indexOf(n);
+    return { nodes: [depotIdx, idx, depotIdx], load: n.demand, vehicle: -1 };
+  });
+
+  steps.push({ msg: `Initialize: ${deliveries.length} individual routes (one per DC)`, routes: routes.map(r=>({...r})), isInit: true });
+
+  // Compute savings
+  const savings = [];
+  for (let i=0; i<deliveries.length; i++) {
+    for (let j=i+1; j<deliveries.length; j++) {
+      const ni = nds.indexOf(deliveries[i]), nj = nds.indexOf(deliveries[j]);
+      const s = haversine(nds[depotIdx], deliveries[i]) + haversine(nds[depotIdx], deliveries[j]) - haversine(deliveries[i], deliveries[j]);
+      savings.push({ i: ni, j: nj, s: Math.round(s), nameI: deliveries[i].name, nameJ: deliveries[j].name });
+    }
+  }
+  savings.sort((a,b) => b.s-a.s);
+  steps.push({ msg: `Computed ${savings.length} savings. Top saving: ${savings[0].nameI}↔${savings[0].nameJ} (${savings[0].s} km)`, savings: savings.slice(0,8), isSavings: true });
+
+  // Merge
+  let mergeCount = 0;
+  for (const sv of savings) {
+    if (routes.length <= nV) break;
+    const ri = routes.find(r => r.nodes[r.nodes.length-2] === sv.i);
+    const rj = routes.find(r => r.nodes[1] === sv.j);
+    if (!ri || !rj || ri === rj) continue;
+    if (ri.load + rj.load > cap) {
+      steps.push({ msg: `Skip merge ${sv.nameI}+${sv.nameJ}: exceeds capacity (${ri.load+rj.load} > ${cap})`, isSkip: true });
+      continue;
+    }
+    const merged = { nodes: [...ri.nodes.slice(0,-1), ...rj.nodes.slice(1)], load: ri.load+rj.load, vehicle: -1 };
+    routes = routes.filter(r => r !== ri && r !== rj);
+    routes.push(merged);
+    mergeCount++;
+    steps.push({ msg: `Merge routes via ${sv.nameI}↔${sv.nameJ}: saves ${sv.s} km | Load: ${merged.load}/${cap}`, routes: routes.map(r=>({...r})), isMerge: true, saving: sv.s });
+    if (mergeCount >= 12) break;
+  }
+
+  // Force limit to nV
+  while (routes.length > nV) {
+    routes[0].nodes = [...routes[0].nodes.slice(0,-1), ...routes[1].nodes.slice(1)];
+    routes[0].load += routes[1].load;
+    routes.splice(1,1);
+  }
+
+  routes = routes.map((r, vi) => ({ ...r, vehicle: vi }));
+  steps.push({ msg: `Final ${routes.length} routes assigned to ${nV} vehicles`, routes: routes.map(r=>({...r})), isFinal: true });
+
+  return { routes, steps };
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP RENDERING
+// ─────────────────────────────────────────────────────────
+function goStep(n) {
+  if (n > 1 && !completedSteps.has(n-1) && n > currentStep+1) return;
+  if (n === 4 && !completedSteps.has(3)) return;
+  currentStep = n;
+  renderStep();
+  updateStepBar();
+  drawMap();
+}
+
+function nextStep() {
+  completedSteps.add(currentStep);
+  goStep(currentStep + 1);
+}
+
+function updateStepBar() {
+  for (let i=1; i<=5; i++) {
+    const tab = document.getElementById(`step-tab-${i}`);
+    tab.classList.remove('active','completed','locked');
+    if (i === currentStep) tab.classList.add('active');
+    else if (completedSteps.has(i)) tab.classList.add('completed');
+    else tab.classList.add('locked');
+    tab.querySelector('.step-num').textContent = completedSteps.has(i) && i !== currentStep ? '✓' : i;
+  }
+}
+
+function renderStep() {
+  const headers = {
+    1: { title:'SCENARIO SETUP', desc:'Select preset or choose distribution centers for your supply chain network' },
+    2: { title:'COORDINATE DATA', desc:'Review all DC coordinates, demand values and network statistics' },
+    3: { title:'DISTANCE MATRIX', desc:'Pairwise haversine distances between all distribution centers (km)' },
+    4: { title:'STEP-BY-STEP SOLVE', desc:currentMode==='TSP' ? 'Nearest-Neighbor heuristic + 2-opt improvement' : 'Clarke-Wright Savings Algorithm for VRP' },
+    5: { title:'RESULTS & ANALYSIS', desc:'Optimal routes, savings analysis and vehicle breakdown' },
+  };
+  const h = headers[currentStep];
+  document.getElementById('panelHeader').innerHTML = `
+    <div class="panel-title">${h.title}</div>
+    <div class="panel-desc">${h.desc}</div>`;
+
+  const body = document.getElementById('panelBody');
+  body.innerHTML = '';
+
+  if (currentStep === 1) renderStep1(body);
+  else if (currentStep === 2) renderStep2(body);
+  else if (currentStep === 3) renderStep3(body);
+  else if (currentStep === 4) renderStep4(body);
+  else if (currentStep === 5) renderStep5(body);
+}
+
+// ── STEP 1: SCENARIO ──
+function renderStep1(body) {
+  body.innerHTML = `
+    <div class="concept-box">
+      <div class="concept-title">📌 What is a Distribution Center?</div>
+      <div class="concept-text">A <b>Distribution Center (DC)</b> is a facility that receives, stores, and ships goods to retailers or customers. In route optimization, each DC is a <b>node</b> with coordinates and demand.</div>
+    </div>
+
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">Quick Presets</div>
+    <div id="presetBtns">
+      <button class="preset-btn active" onclick="applyPreset('south-india')">🌴 South India (6 DCs)</button>
+      <button class="preset-btn" onclick="applyPreset('west-india')">🏙️ West India (6 DCs)</button>
+      <button class="preset-btn" onclick="applyPreset('pan-india')">🇮🇳 Pan-India (10 DCs)</button>
+    </div>
+
+    <hr class="divider">
+    <div style="font-size:13px;font-weight:700;margin-bottom:10px">Or Select Individually</div>
+    <div class="dc-selector" id="dcSelector"></div>
+
+    <hr class="divider">
+    <div style="font-size:12px;color:var(--text-mid);margin-bottom:12px">
+      Depot: <b style="color:var(--green)">Chennai (MAA)</b> — always included as central warehouse
+    </div>
+
+    <button class="btn btn-primary btn-full" onclick="confirmStep1()">
+      ✓ CONFIRM NETWORK (${selectedCities.length} DCs) → NEXT
+    </button>
+  `;
+  renderDCSelector();
+}
+
+function renderDCSelector() {
+  const sel = document.getElementById('dcSelector');
+  if (!sel) return;
+  sel.innerHTML = ALL_CITIES.map(c => {
+    const isDepot = c.type === 'depot';
+    const isSel = selectedCities.includes(c.id);
+    return `<div class="dc-chip ${isDepot?'depot-chip':isSel?'selected':''}" onclick="toggleCity(${c.id})" id="dcc-${c.id}">
+      <span>${c.name}</span>
+      <span style="font-family:var(--mono);font-size:10px">${c.code}</span>
+    </div>`;
+  }).join('');
+}
+
+function toggleCity(id) {
+  if (id === 0) return; // depot always selected
+  if (selectedCities.includes(id)) {
+    if (selectedCities.length <= 3) return; // min 3 including depot
+    selectedCities = selectedCities.filter(x => x !== id);
+  } else {
+    selectedCities.push(id);
+  }
+  solution = null;
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  renderDCSelector();
+  const btn = document.querySelector('.btn-primary');
+  if (btn) btn.textContent = `✓ CONFIRM NETWORK (${selectedCities.length} DCs) → NEXT`;
+  drawMap();
+}
+
+function applyPreset(key) {
+  const p = PRESETS[key];
+  selectedCities = [...p.cities];
+  solution = null;
+  document.querySelectorAll('.preset-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.toLowerCase().includes(p.name.split(' ')[0].toLowerCase())
+      || b.getAttribute('onclick').includes(key));
+  });
+  renderDCSelector();
+  const btn = document.querySelector('.btn-primary');
+  if (btn) btn.textContent = `✓ CONFIRM NETWORK (${selectedCities.length} DCs) → NEXT`;
+  drawMap();
+}
+
+function confirmStep1() {
+  if (selectedCities.length < 3) { alert('Please select at least 3 DCs (including depot).'); return; }
+  nextStep();
+}
+
+// ── STEP 2: COORDINATE TABLE ──
+function renderStep2(body) {
+  const nds = getNodes();
+  const totalDemand = nds.filter(n=>n.type!=='depot').reduce((s,n)=>s+n.demand,0);
+  const avgDist = Math.round(nds.reduce((s,n,i)=>i?s+haversine(nds[0],n):s,0)/(nds.length-1));
+
+  body.innerHTML = `
+    <div class="concept-box">
+      <div class="concept-title">📐 Haversine Distance</div>
+      <div class="concept-text">We use <b>Haversine formula</b> for real-world distances on a sphere:<br>
+      <code style="background:#e3f2fd;padding:2px 6px;border-radius:3px">d = 2R·arcsin(√(sin²(Δlat/2) + cos(φ₁)cos(φ₂)sin²(Δlon/2)))</code></div>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-bottom:16px">
+      <div class="result-card" style="flex:1;text-align:center;margin:0">
+        <div class="result-metric" style="font-size:28px;color:var(--blue)">${nds.length}</div>
+        <div class="result-label">Total Nodes</div>
+      </div>
+      <div class="result-card" style="flex:1;text-align:center;margin:0">
+        <div class="result-metric" style="font-size:28px;color:var(--amber)">${totalDemand}</div>
+        <div class="result-label">Total Demand</div>
+      </div>
+      <div class="result-card" style="flex:1;text-align:center;margin:0">
+        <div class="result-metric" style="font-size:28px;color:var(--teal)">${avgDist}</div>
+        <div class="result-label">Avg km to Depot</div>
+      </div>
+    </div>
+
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">DC Coordinate Table</div>
+    <div class="dc-table-wrap">
+      <table>
+        <thead><tr>
+          <th>#</th><th>City</th><th>Code</th><th>Latitude</th><th>Longitude</th><th>State</th><th>Demand</th><th>Type</th>
+        </tr></thead>
+        <tbody>
+          ${nds.map((n,i) => `
+            <tr class="${n.type==='depot'?'depot-row':''}">
+              <td>${i}</td>
+              <td><b>${n.name}</b></td>
+              <td style="font-family:var(--mono)">${n.code}</td>
+              <td class="coord-val">${n.lat.toFixed(2)}°N</td>
+              <td class="coord-val">${n.lon.toFixed(2)}°E</td>
+              <td>${n.state}</td>
+              <td><span class="demand-badge ${n.type==='depot'?'type-depot':'type-dc'}">${n.type==='depot'?'—':n.demand+' u'}</span></td>
+              <td><span class="demand-badge ${n.type==='depot'?'type-depot':'type-dc'}">${n.type==='depot'?'DEPOT':'DC'}</span></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="insight insight-info" style="margin-top:12px">
+      <span class="insight-icon">💡</span>
+      Latitude increases northward, Longitude increases eastward. Chennai (depot) is our southern anchor at 13.08°N, 80.27°E.
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="goStep(1)">← Back</button>
+      <button class="btn btn-primary" style="flex:1" onclick="nextStep()">View Distance Matrix →</button>
+    </div>
+  `;
+}
+
+// ── STEP 3: DISTANCE MATRIX ──
+function renderStep3(body) {
+  const nds = getNodes();
+  const mat = getDistMatrix();
+  const flatVals = mat.flat().filter(v=>v>0);
+  const maxD = Math.max(...flatVals);
+  const minD = Math.min(...flatVals);
+
+  function heatClass(v) {
+    if (v === 0) return 'heat-self';
+    const pct = (v - minD)/(maxD - minD);
+    if (pct < 0.33) return 'heat-0';
+    if (pct < 0.66) return 'heat-1';
+    if (pct < 0.85) return 'heat-2';
+    return 'heat-3';
+  }
+
+  body.innerHTML = `
+    <div class="concept-box">
+      <div class="concept-title">🔢 Distance Matrix</div>
+      <div class="concept-text">The <b>n×n distance matrix</b> stores pairwise distances between all DCs. TSP must find the shortest Hamiltonian cycle through all n nodes — there are <b>(n-1)!/2</b> possible tours.</div>
+    </div>
+
+    <div class="formula-box">
+    Possible tours = (${nds.length}-1)! / 2 = <b>${factorial(nds.length-1)/2 > 1e15 ? '>' + (1e15).toExponential(0) : formatNum(factorial(nds.length-1)/2)}</b>
+    → Brute force is infeasible for n > 12
+    </div>
+
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">Haversine Distance Matrix (km)</div>
+    <div class="matrix-wrap">
+      <table class="matrix-table">
+        <thead><tr>
+          <th>—</th>
+          ${nds.map(n => `<th title="${n.name}">${n.code}</th>`).join('')}
+        </tr></thead>
+        <tbody>
+          ${mat.map((row,i) => `
+            <tr>
+              <th title="${nds[i].name}">${nds[i].code}</th>
+              ${row.map((v,j) => `<td class="${heatClass(v)}" title="${nds[i].name} → ${nds[j].name}: ${v} km">${v===0?'✕':v}</td>`).join('')}
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:12px;font-family:var(--mono);font-size:10px;align-items:center">
+      <span>Distance scale:</span>
+      <span style="background:#e8f5e9;padding:2px 8px;border-radius:3px">Low</span>
+      <span style="background:#fff9c4;padding:2px 8px;border-radius:3px">Med</span>
+      <span style="background:#ffcdd2;padding:2px 8px;border-radius:3px">High</span>
+    </div>
+
+    <div class="insight insight-warn" style="margin-top:12px">
+      <span class="insight-icon">⚠️</span>
+      The matrix is <b>symmetric</b> (distance A→B = B→A) since we're using road-network approximation via haversine.
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="goStep(2)">← Back</button>
+      <button class="btn btn-primary" style="flex:1" onclick="nextStep()">Start Algorithm →</button>
+    </div>
+  `;
+}
+
+function factorial(n) { if (n<=1) return 1; return n * factorial(n-1); }
+function formatNum(n) { if (n > 1e9) return (n/1e9).toFixed(1)+'B'; if(n>1e6) return (n/1e6).toFixed(1)+'M'; return Math.round(n).toLocaleString(); }
+
+// ── STEP 4: SOLVE ──
+function renderStep4(body) {
+  const nds = getNodes();
+
+  if (currentMode === 'TSP') {
+    body.innerHTML = `
+      <div class="concept-box">
+        <div class="concept-title">🔍 Nearest-Neighbor Heuristic</div>
+        <div class="concept-text">Start at depot → always move to the <b>nearest unvisited DC</b> → return to depot. Then apply <b>2-opt swaps</b> to improve the route by reversing sub-sequences.</div>
+      </div>
+
+      <div class="formula-box">
+Phase 1: Nearest Neighbor (Greedy)
+  At each step: choose min d(current, unvisited)
+
+Phase 2: 2-opt Improvement
+  If d(i-1,j) + d(i,j+1) < d(i-1,i) + d(j,j+1):
+    reverse segment [i..j]
+      </div>
+
+      <div class="playback" id="playbackCtrl">
+        <button class="play-btn secondary" onclick="resetAlgo()" title="Reset">↺</button>
+        <button class="play-btn secondary" onclick="stepBack()" title="Previous">⏮</button>
+        <button class="play-btn main" id="playBtn" onclick="togglePlay()">▶</button>
+        <button class="play-btn secondary" onclick="stepFwd()" title="Next">⏭</button>
+        <div class="play-info">
+          <div class="play-step" id="playStep">Ready to solve</div>
+          <div class="progress-track"><div class="progress-thumb" id="progThumb" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label-row">
+          <span class="ctrl-label">Animation Speed</span>
+          <span class="ctrl-val" id="speedVal">Medium</span>
+        </div>
+        <input type="range" id="speedSlider" min="1" max="5" value="3" oninput="updateSpeed(this.value)">
+      </div>
+
+      <div id="stepNarrative" style="margin-bottom:12px">
+        <div class="insight insight-info">
+          <span class="insight-icon">▶</span>
+          Press Play or Step Forward to begin the algorithm walkthrough.
+        </div>
+      </div>
+
+      <div style="font-size:12px;font-weight:700;margin-bottom:8px;color:var(--text-mid)">STEP LOG</div>
+      <div class="iter-log" id="iterLog"></div>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goStep(3)">← Back</button>
+        <button class="btn btn-success" id="finishBtn" style="flex:1;display:none" onclick="finishSolve()">View Results →</button>
+      </div>
+    `;
+    // Pre-compute steps
+    algoSteps = solveTSP_NN(nds).steps;
+    currentAlgoStep = 0;
+  } else {
+    // VRP
+    body.innerHTML = `
+      <div class="concept-box">
+        <div class="concept-title">🚛 Clarke-Wright Savings Algorithm</div>
+        <div class="concept-text">Start with one vehicle per DC. Compute <b>savings</b> from merging routes. Merge highest-saving pairs while respecting <b>vehicle capacity</b>.</div>
+      </div>
+
+      <div class="formula-box">
+Savings(i,j) = d(depot,i) + d(depot,j) - d(i,j)
+→ Merge routes with highest savings first
+→ Constraint: total demand ≤ vehicle capacity
+      </div>
+
+      <div class="ctrl-group" style="margin-top:12px">
+        <div class="ctrl-label-row">
+          <span class="ctrl-label">Number of Vehicles</span>
+          <span class="ctrl-val" id="nVehVal">${nVehicles}</span>
+        </div>
+        <input type="range" id="nVehSlider" min="2" max="5" value="${nVehicles}"
+          oninput="nVehicles=+this.value;document.getElementById('nVehVal').textContent=this.value;updateVehConfig()">
+        <div id="vehConfig" style="margin-top:10px"></div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label-row">
+          <span class="ctrl-label">Vehicle Capacity (units)</span>
+          <span class="ctrl-val" id="capVal">${vehicleCapacity}</span>
+        </div>
+        <input type="range" id="capSlider" min="10" max="60" value="${vehicleCapacity}"
+          oninput="vehicleCapacity=+this.value;document.getElementById('capVal').textContent=this.value">
+      </div>
+
+      <div class="playback" id="playbackCtrl">
+        <button class="play-btn secondary" onclick="resetAlgo()">↺</button>
+        <button class="play-btn secondary" onclick="stepBack()">⏮</button>
+        <button class="play-btn main" id="playBtn" onclick="togglePlay()">▶</button>
+        <button class="play-btn secondary" onclick="stepFwd()">⏭</button>
+        <div class="play-info">
+          <div class="play-step" id="playStep">Ready to solve</div>
+          <div class="progress-track"><div class="progress-thumb" id="progThumb" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div id="stepNarrative" style="margin-bottom:12px">
+        <div class="insight insight-info">
+          <span class="insight-icon">▶</span>
+          Configure vehicles then press Play.
+        </div>
+      </div>
+
+      <div class="iter-log" id="iterLog"></div>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goStep(3)">← Back</button>
+        <button class="btn btn-success" id="finishBtn" style="flex:1;display:none" onclick="finishSolve()">View Results →</button>
+      </div>
+    `;
+    updateVehConfig();
+    const res = solveVRP_CW(nds, nVehicles, vehicleCapacity);
+    algoSteps = res.steps;
+    solution = { type:'VRP', routes: res.routes };
+    currentAlgoStep = 0;
+  }
+}
+
+function updateVehConfig() {
+  const el = document.getElementById('vehConfig');
+  if (!el) return;
+  el.innerHTML = Array.from({length:nVehicles},(_,i) => `
+    <div class="veh-row">
+      <div class="veh-color" style="background:${VEH_COLORS[i]}"></div>
+      <span class="veh-label">Vehicle ${i+1}</span>
+      <span class="veh-cap">Cap: ${vehicleCapacity} units</span>
+    </div>`).join('');
+  // Recompute
+  const nds = getNodes();
+  const res = solveVRP_CW(nds, nVehicles, vehicleCapacity);
+  algoSteps = res.steps;
+  solution = { type:'VRP', routes: res.routes };
+  currentAlgoStep = 0;
+}
+
+let playInterval = null;
+let playing = false;
+const speeds = [1500,900,550,300,120];
+
+function updateSpeed(v) {
+  const labels = ['Very Slow','Slow','Medium','Fast','Very Fast'];
+  const el = document.getElementById('speedVal');
+  if (el) el.textContent = labels[v-1];
+}
+
+function togglePlay() {
+  if (playing) {
+    playing = false;
+    clearInterval(playInterval);
+    document.getElementById('playBtn').textContent = '▶';
+  } else {
+    playing = true;
+    document.getElementById('playBtn').textContent = '⏸';
+    const speed = parseInt(document.getElementById('speedSlider')?.value||3);
+    playInterval = setInterval(() => {
+      if (currentAlgoStep >= algoSteps.length) {
+        clearInterval(playInterval); playing = false;
+        document.getElementById('playBtn').textContent = '▶';
+        document.getElementById('finishBtn').style.display = 'flex';
+        return;
+      }
+      applyAlgoStep(currentAlgoStep);
+      currentAlgoStep++;
+    }, speeds[speed-1]);
+  }
+}
+
+function stepFwd() {
+  if (currentAlgoStep >= algoSteps.length) {
+    document.getElementById('finishBtn').style.display = 'flex';
+    return;
+  }
+  applyAlgoStep(currentAlgoStep);
+  currentAlgoStep++;
+  if (currentAlgoStep >= algoSteps.length) {
+    document.getElementById('finishBtn').style.display = 'flex';
+  }
+}
+
+function stepBack() {
+  if (currentAlgoStep <= 0) return;
+  currentAlgoStep--;
+  // Rebuild state up to currentAlgoStep
+  const s = algoSteps[currentAlgoStep];
+  if (s) applyAlgoStep(currentAlgoStep, true);
+}
+
+function resetAlgo() {
+  clearInterval(playInterval); playing = false;
+  const btn = document.getElementById('playBtn');
+  if (btn) btn.textContent = '▶';
+  currentAlgoStep = 0;
+  solution = null;
+  document.getElementById('iterLog').innerHTML = '';
+  const narr = document.getElementById('stepNarrative');
+  if (narr) narr.innerHTML = `<div class="insight insight-info"><span class="insight-icon">▶</span>Press Play or Step Forward to begin.</div>`;
+  const fin = document.getElementById('finishBtn');
+  if (fin) fin.style.display = 'none';
+  updateProgress();
+  drawMap();
+}
+
+function applyAlgoStep(idx) {
+  const s = algoSteps[idx];
+  if (!s) return;
+
+  updateProgress();
+
+  // Update narrative
+  const narr = document.getElementById('stepNarrative');
+  if (narr) {
+    let cls = 'insight-info', icon = '🔄';
+    if (s.isTwoOpt || s.isMerge) { cls = 'insight-success'; icon = '✅'; }
+    if (s.isSkip) { cls = 'insight-warn'; icon = '⚠️'; }
+    if (s.isFinal) { cls = 'insight-success'; icon = '🏁'; }
+    narr.innerHTML = `<div class="insight ${cls}"><span class="insight-icon">${icon}</span><span>${s.msg}</span></div>`;
+
+    // Show candidates table for TSP NN steps
+    if (s.candidates && s.candidates.length > 0) {
+      narr.innerHTML += `<div style="margin-top:8px;font-size:11px;font-family:var(--mono)">
+        <b>Unvisited DCs considered:</b><br>
+        ${s.candidates.slice(0,5).map((c,i) => `
+          <span style="display:inline-block;margin:2px;padding:3px 8px;border-radius:4px;
+            background:${i===0?'#e8f5e9':'#f8f9fa'};border:1px solid ${i===0?'#2e7d32':'#cfd8dc'};
+            color:${i===0?'#2e7d32':'#546e7a'}">
+            ${getNodes()[c.idx].code}: ${c.dist}km${i===0?' ← NEAREST':''}
+          </span>`).join('')}
+      </div>`;
+    }
+
+    // Savings table for VRP
+    if (s.savings) {
+      narr.innerHTML += `<div style="margin-top:8px;font-size:11px;font-family:var(--mono)">
+        <b>Top savings opportunities:</b><br>
+        ${s.savings.slice(0,5).map((sv,i) => `
+          <div style="padding:3px 0;color:${i===0?'#2e7d32':'#546e7a'}">
+            ${i===0?'▶':'  '} ${sv.nameI} ↔ ${sv.nameJ}: <b>${sv.s} km</b>
+          </div>`).join('')}
+      </div>`;
+    }
+  }
+
+  // Update log
+  const log = document.getElementById('iterLog');
+  if (log) {
+    const entry = document.createElement('div');
+    const cls = s.isTwoOpt||s.isMerge||s.isFinal ? 'best-iter' : s.isSkip ? '' : 'active-iter';
+    entry.className = `iter-entry ${cls}`;
+    entry.innerHTML = `<span class="iter-step-badge">S${idx+1}</span> ${s.msg}`;
+    log.insertBefore(entry, log.firstChild);
+    // Mark previous as done
+    const prev = log.children[1];
+    if (prev) { prev.classList.remove('active-iter'); prev.classList.add('done-iter'); }
+  }
+
+  // Update solution display
+  if (currentMode === 'TSP' && s.routeSoFar) {
+    solution = { type:'TSP', route: s.routeSoFar };
+  } else if (currentMode === 'TSP' && s.route) {
+    solution = { type:'TSP', route: s.route };
+  } else if (currentMode === 'VRP' && s.routes) {
+    solution = { type:'VRP', routes: s.routes.map((r,i) => ({...r, vehicle:i})) };
+  }
+
+  const el = document.getElementById('playStep');
+  if (el) el.textContent = `Step ${idx+1} / ${algoSteps.length}`;
+
+  drawMap();
+}
+
+function updateProgress() {
+  const p = document.getElementById('progThumb');
+  if (p) p.style.width = `${(currentAlgoStep/algoSteps.length*100).toFixed(0)}%`;
+}
+
+function finishSolve() {
+  // Compute final solution
+  const nds = getNodes();
+  if (currentMode === 'TSP') {
+    const res = solveTSP_NN(nds);
+    solution = { type:'TSP', route: res.steps.filter(s=>s.route).pop()?.route || res.steps[res.steps.length-1].routeSoFar || [] };
+    // Apply full 2-opt
+    let r = solution.route;
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let i=1;i<r.length-2;i++) for (let j=i+1;j<r.length-1;j++) {
+        const d1 = haversine(nds[r[i-1]],nds[r[i]]) + haversine(nds[r[j]],nds[r[j+1]]);
+        const d2 = haversine(nds[r[i-1]],nds[r[j]]) + haversine(nds[r[i]],nds[r[j+1]]);
+        if (d2<d1-0.5) { r=[...r.slice(0,i),...r.slice(i,j+1).reverse(),...r.slice(j+1)]; improved=true; }
+      }
+    }
+    solution = { type:'TSP', route: r };
+  } else {
+    const res = solveVRP_CW(nds, nVehicles, vehicleCapacity);
+    solution = { type:'VRP', routes: res.routes };
+  }
+  nextStep();
+}
+
+// ── STEP 5: RESULTS ──
+function renderStep5(body) {
+  const nds = getNodes();
+  if (!solution) { body.innerHTML = '<p>No solution found.</p>'; return; }
+
+  let totalDist = 0, html = '';
+
+  if (solution.type === 'TSP') {
+    const pts = solution.route.map(i => nds[i]);
+    totalDist = Math.round(routeLen(pts));
+
+    // Naive "all separate" distance
+    const naiveDist = Math.round(nds.reduce((s,n,i)=>i?s+haversine(nds[0],n)*2:s,0));
+    const saving = naiveDist - totalDist;
+    const savPct = ((saving/naiveDist)*100).toFixed(1);
+
+    html = `
+      <div class="result-grid">
+        <div class="result-card" style="margin:0">
+          <div class="result-metric" style="color:var(--blue)">${totalDist}</div>
+          <div class="result-label">km Total</div>
+        </div>
+        <div class="result-card" style="margin:0">
+          <div class="result-metric" style="color:var(--green)">${savPct}%</div>
+          <div class="result-label">vs. Naive</div>
+        </div>
+        <div class="result-card" style="margin:0">
+          <div class="result-metric" style="color:var(--amber)">${solution.route.length-1}</div>
+          <div class="result-label">Stops</div>
+        </div>
+      </div>
+
+      <div class="insight insight-success">
+        <span class="insight-icon">🏆</span>
+        Optimized route saves <b>${saving} km</b> (${savPct}%) compared to visiting each DC individually from depot.
+      </div>
+
+      <div style="font-size:13px;font-weight:700;margin:14px 0 8px">Optimal Route</div>
+      <div class="route-chip">
+        ${solution.route.map((idx,i) => {
+          const n = nds[idx];
+          const isDepot = n.type==='depot';
+          return `<span style="display:inline-flex;align-items:center;gap:4px">
+            <span style="background:${isDepot?'#2e7d32':'#1565c0'};color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-family:var(--mono)">${n.code}</span>
+            ${i<solution.route.length-1?'<span style="color:#cfd8dc">→</span>':''}
+          </span>`;
+        }).join('')}
+      </div>
+
+      <div style="margin-top:12px">
+        ${solution.route.slice(0,-1).map((idx,i) => {
+          if (i===0) return '';
+          const prev = nds[solution.route[i-1]], curr = nds[idx];
+          return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px">
+            <span>${prev.code} → ${curr.code}</span>
+            <span style="color:var(--blue)">${Math.round(haversine(prev,curr))} km</span>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+  } else {
+    solution.routes.forEach((r,vi) => {
+      const pts = r.nodes.map(i => nds[i]);
+      const d = Math.round(routeLen(pts));
+      totalDist += d;
+    });
+
+    html = `
+      <div class="result-grid">
+        <div class="result-card" style="margin:0">
+          <div class="result-metric" style="color:var(--blue)">${totalDist}</div>
+          <div class="result-label">km Total</div>
+        </div>
+        <div class="result-card" style="margin:0">
+          <div class="result-metric" style="color:var(--teal)">${solution.routes.length}</div>
+          <div class="result-label">Vehicles</div>
+        </div>
+        <div class="result-card" style="margin:0">
+          <div class="result-metric" style="color:var(--amber)">${vehicleCapacity}</div>
+          <div class="result-label">Capacity/Vehicle</div>
+        </div>
+      </div>
+
+      ${solution.routes.map((r,vi) => {
+        const pts = r.nodes.map(i => nds[i]);
+        const d = Math.round(routeLen(pts));
+        const color = VEH_COLORS[vi%VEH_COLORS.length];
+        const stopNames = r.nodes.map(i => nds[i].code).join(' → ');
+        return `<div class="result-card" style="margin-bottom:10px;border-left:4px solid ${color}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <span style="font-weight:700;color:${color}">Vehicle ${vi+1}</span>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text-mid)">
+              ${d} km | Load: ${r.load||'—'}/${vehicleCapacity}
+            </div>
+          </div>
+          <div style="font-family:var(--mono);font-size:11px;background:#f8f9fa;padding:8px;border-radius:6px">
+            ${stopNames}
+          </div>
+          <div style="margin-top:8px;height:6px;background:#f0f2f5;border-radius:3px">
+            <div style="height:100%;background:${color};border-radius:3px;width:${((r.load||0)/vehicleCapacity*100)}%"></div>
+          </div>
+          <div style="font-family:var(--mono);font-size:10px;color:var(--text-light);margin-top:2px">
+            Load utilization: ${(((r.load||0)/vehicleCapacity)*100).toFixed(0)}%
+          </div>
+        </div>`;
+      }).join('')}
+
+      <div class="insight insight-success">
+        <span class="insight-icon">💡</span>
+        Clarke-Wright Savings routes ${solution.routes.length} vehicles efficiently. Increasing vehicle capacity allows more merges and lower total distance.
+      </div>
+    `;
+  }
+
+  body.innerHTML = `
+    <div style="margin-bottom:16px">${html}</div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="goStep(4)">← Revisit Steps</button>
+      <button class="btn btn-amber" onclick="switchMode(currentMode==='TSP'?'VRP':'TSP')" style="flex:1">
+        Try ${currentMode==='TSP'?'VRP':'TSP'} Mode →
+      </button>
+    </div>
+  `;
+
+  document.getElementById('metDist').textContent = totalDist + ' km';
+  document.getElementById('metVeh').textContent = solution.type==='TSP' ? 1 : solution.routes.length;
+}
+
+// ─────────────────────────────────────────────────────────
+// MODE SWITCH
+// ─────────────────────────────────────────────────────────
+function switchMode(m) {
+  currentMode = m;
+  document.getElementById('modeTSP').className = `mode-pill tsp ${m==='TSP'?'active-tsp':''}`;
+  document.getElementById('modeVRP').className = `mode-pill vrp ${m==='VRP'?'active-vrp':''}`;
+  solution = null; algoSteps = []; currentAlgoStep = 0;
+  completedSteps = new Set([1,2,3]);
+  goStep(4);
+}
+
+// ─────────────────────────────────────────────────────────
+// ROUTE LEGEND
+// ─────────────────────────────────────────────────────────
+function updateRouteLegend() {
+  const el = document.getElementById('routeLegend');
+  if (!el) return;
+  if (solution && solution.type === 'VRP') {
+    el.innerHTML = solution.routes.map((r,vi) => `
+      <div class="legend-item">
+        <div class="l-line" style="background:${VEH_COLORS[vi%VEH_COLORS.length]}"></div>
+        <span class="l-label">Vehicle ${vi+1}</span>
+      </div>`).join('');
+  } else {
+    el.innerHTML = `<div class="legend-item"><div class="l-line" style="background:#1565c0"></div><span class="l-label">Optimal Route</span></div>`;
+  }
+}
+
+const origDraw = drawMap;
+window.drawMap = function() {
+  origDraw();
+  updateRouteLegend();
+};
+
+// ─────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────
+renderStep();
+</script>
+</body>
+</html>
